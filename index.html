@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="予約確認メールや予約情報をひとつにまとめて管理・家族と共有できるWebアプリ">
+  <title>予約まとめ帳</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📮</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="brand">
+    <span class="logo">📮</span>
+    <span class="app-name" data-app-name>予約まとめ帳</span>
+    <span class="ver" data-app-version></span>
+  </div>
+  <div class="header-actions">
+    <span id="userBadge" class="user-badge hidden"></span>
+    <button class="icon-btn" id="btnGuide" title="使い方ガイド">❓</button>
+    <button class="icon-btn" id="btnSettings" title="設定">⚙️</button>
+    <button class="icon-btn hidden" id="btnLogout" title="ログアウト">⏻</button>
+  </div>
+</header>
+
+<nav id="mainNav" class="main-nav hidden">
+  <button data-view="list" class="active">📋<span>一覧</span></button>
+  <button data-view="edit" id="navAdd">➕<span>登録</span></button>
+  <button data-view="sharing">👥<span>公開管理</span></button>
+  <button data-view="chat">💬<span>AI相談</span></button>
+</nav>
+
+<main id="main">
+
+  <!-- ================= 認証：ログイン ================= -->
+  <section id="view-login" class="view auth-card hidden">
+    <h2>ログイン</h2>
+    <form id="formLogin" autocomplete="on">
+      <label>メールアドレス<input type="email" id="loginEmail" autocomplete="username" required></label>
+      <label>パスワード（仮パスワード可）
+        <div class="pw-field"><input type="password" id="loginPassword" autocomplete="current-password" required><button type="button" class="pw-toggle" aria-label="パスワードを表示">👁️</button></div>
+      </label>
+      <button type="submit" class="btn primary block">ログイン</button>
+    </form>
+    <div class="auth-links">
+      <a href="#" data-goto="register">新規会員登録</a>
+      <a href="#" data-goto="forgot">パスワードを忘れた方</a>
+    </div>
+  </section>
+
+  <!-- ================= 認証：新規登録 ================= -->
+  <section id="view-register" class="view auth-card hidden">
+    <h2>新規会員登録</h2>
+    <form id="formRegister">
+      <label>ニックネーム（共有相手に表示されます）<input type="text" id="regNickname" maxlength="30" required></label>
+      <label>メールアドレス<input type="email" id="regEmail" autocomplete="email" required></label>
+      <div class="terms-box" tabindex="0">
+        <h3>利用規約・注意事項・免責事項</h3>
+        <ol>
+          <li>本サービスは、予約確認メール等の情報を整理・閲覧するための個人向け補助ツールです。<strong>本サービスの利用は、すべて利用者ご自身の責任で行ってください。</strong></li>
+          <li>本サービスは予約の代行・変更・キャンセル手続きを行いません。<strong>予約の変更・キャンセル・返金・トラブル等は、予約者と予約先（施設・店舗・予約サイト等の提供元）など当事者間で解決してください。</strong>運営者は一切関与・責任を負いません。</li>
+          <li>AI（Gemini）による自動抽出・要約・検索結果には誤りが含まれる場合があります。日時・金額・キャンセル期限などの重要事項は、必ず元のメールや提供元の情報でご確認ください。</li>
+          <li>登録データは初期状態で本人のみ閲覧可能です。共有設定を行った場合、指定した会員が閲覧できるようになります。共有先の選択は利用者の責任で行ってください。</li>
+          <li>クレジットカード番号・パスワード等の機微情報は登録しないでください。</li>
+          <li>システム障害・データ消失・通信不具合等により生じた損害について、運営者は責任を負いません。重要な情報は元のメールを保管してください。</li>
+          <li>本サービスは予告なく内容の変更・停止を行う場合があります。</li>
+        </ol>
+      </div>
+      <label class="check-row"><input type="checkbox" id="agreeTerms"> 上記の利用規約・注意事項・免責事項に同意します</label>
+      <button type="submit" class="btn primary block" id="btnRegister" disabled>同意して登録する</button>
+    </form>
+    <div id="registerResult" class="result-box hidden"></div>
+    <div class="auth-links"><a href="#" data-goto="login">ログイン画面へ戻る</a></div>
+  </section>
+
+  <!-- ================= 認証：パスワード忘れ ================= -->
+  <section id="view-forgot" class="view auth-card hidden">
+    <h2>パスワード再発行</h2>
+    <p class="muted">登録メールアドレスに新しい仮パスワードをお送りします。仮パスワードでログインすると、パスワード変更画面が表示されます。（現在のパスワードも、仮パスワードで変更するまではそのまま使えます）</p>
+    <form id="formForgot">
+      <label>メールアドレス<input type="email" id="forgotEmail" required></label>
+      <button type="submit" class="btn primary block">仮パスワードを再発行</button>
+    </form>
+    <div class="auth-links"><a href="#" data-goto="login">ログイン画面へ戻る</a></div>
+  </section>
+
+  <!-- ================= 認証：パスワード変更 ================= -->
+  <section id="view-change-pw" class="view auth-card hidden">
+    <h2>パスワード変更</h2>
+    <p class="muted" id="changePwNote">仮パスワードでログインしました。安全のため、本パスワードを設定してください。</p>
+    <form id="formChangePw">
+      <label>現在のパスワード（仮パスワード）
+        <div class="pw-field"><input type="password" id="cpCurrent" autocomplete="current-password" required><button type="button" class="pw-toggle" aria-label="パスワードを表示">👁️</button></div>
+      </label>
+      <label>新しいパスワード（8文字以上・英字と数字を含む）
+        <div class="pw-field"><input type="password" id="cpNew" autocomplete="new-password" minlength="8" required><button type="button" class="pw-toggle" aria-label="パスワードを表示">👁️</button></div>
+      </label>
+      <label>新しいパスワード（確認）
+        <div class="pw-field"><input type="password" id="cpConfirm" autocomplete="new-password" minlength="8" required><button type="button" class="pw-toggle" aria-label="パスワードを表示">👁️</button></div>
+      </label>
+      <button type="submit" class="btn primary block">パスワードを変更</button>
+    </form>
+    <div class="auth-links"><a href="#" id="cpCancel" class="hidden">キャンセル</a></div>
+  </section>
+
+  <!-- ================= 予約一覧 ================= -->
+  <section id="view-list" class="view hidden">
+    <div class="search-bar">
+      <input type="search" id="searchInput" placeholder="検索（例：来月の京都のホテル / 予約番号）">
+      <button class="icon-btn mic" id="micSearch" title="音声入力">🎤</button>
+      <button class="btn accent" id="btnAiSearch" title="AIで自然言語検索">✨AI検索</button>
+    </div>
+    <div id="aiAnswer" class="ai-answer hidden"></div>
+    <div class="chips" id="filterChips">
+      <button data-filter="upcoming" class="chip active">今後</button>
+      <button data-filter="today" class="chip">今日</button>
+      <button data-filter="all" class="chip">すべて</button>
+      <button data-filter="past" class="chip">過去</button>
+      <button data-filter="mine" class="chip">自分の</button>
+      <button data-filter="shared" class="chip">共有された</button>
+    </div>
+    <div class="list-actions">
+      <button class="btn small" id="btnReadToday">🔊 今日の予定を読み上げ</button>
+      <button class="btn small" id="btnReadUpcoming">🔊 直近の予定をAI要約</button>
+      <button class="btn small" id="btnDayRoute">🗺️ 今日のルート</button>
+      <button class="btn small ghost" id="btnReload">🔄</button>
+    </div>
+    <div id="resList" class="res-list"></div>
+  </section>
+
+  <!-- ================= 登録・編集 ================= -->
+  <section id="view-edit" class="view hidden">
+    <h2 id="editHeading">予約を登録</h2>
+
+    <div class="card import-card">
+      <h3>① メール・ファイルから取り込み</h3>
+      <p class="muted small">確認メールの本文を貼り付けるか、PDF・スクリーンショット・.eml/.txt を選んで「AIで解析」を押すと項目が自動入力されます。</p>
+      <div class="textarea-wrap">
+        <textarea id="rawText" rows="6" placeholder="ここに予約確認メールの本文を貼り付け（件名・差出人も含めると精度UP）"></textarea>
+        <button class="icon-btn mic floating" id="micRaw" title="音声入力">🎤</button>
+      </div>
+      <div class="file-row">
+        <label class="btn small file-btn">📎 ファイルを選択<input type="file" id="fileInput" accept="image/*,application/pdf,.eml,.txt,text/plain" hidden></label>
+        <span id="fileInfo" class="muted small">未選択（保存時にGoogleドライブへ保存されます）</span>
+        <button class="btn small ghost hidden" id="btnClearFile">✕</button>
+      </div>
+      <div id="filePreview" class="file-preview hidden"></div>
+      <button class="btn accent block" id="btnAnalyze">✨ AIで解析して自動入力</button>
+      <div id="forwardInfo" class="forward-info hidden"></div>
+    </div>
+
+    <form id="formRes" class="card">
+      <h3>② 内容を確認・修正して保存</h3>
+      <div class="grid">
+        <label class="span2">予約タイトル *<input type="text" name="title" required maxlength="120"></label>
+        <label>カテゴリ
+          <select name="category">
+            <option>宿泊</option><option>飲食</option><option>交通</option><option>イベント</option><option>観光</option>
+            <option>医療</option><option>美容</option><option>買い物</option><option selected>その他</option>
+          </select>
+        </label>
+        <label>予約番号<input type="text" name="reservationNo" maxlength="80"></label>
+        <label>開始日時 *<input type="datetime-local" name="startAt" required></label>
+        <label>終了日時<input type="datetime-local" name="endAt"></label>
+        <label class="span2">場所（施設名・店舗名）<input type="text" name="place" maxlength="120"></label>
+        <label class="span2">住所
+          <div class="inline"><input type="text" name="address" maxlength="200"><button type="button" class="btn small" id="btnGeocode">📍座標取得</button></div>
+        </label>
+        <label>緯度<input type="text" name="lat" inputmode="decimal"></label>
+        <label>経度<input type="text" name="lng" inputmode="decimal"></label>
+        <label>金額<input type="number" name="amount" step="1"></label>
+        <label>通貨<input type="text" name="currency" value="JPY" maxlength="5"></label>
+        <label>キャンセル期限<input type="datetime-local" name="cancelDeadline"></label>
+        <label>予約サイト・提供元<input type="text" name="provider" maxlength="80"></label>
+        <label>問い合わせ先<input type="text" name="contact" maxlength="80"></label>
+        <label>Gmail検索語（元メールの所在）<input type="text" name="gmailQuery" maxlength="200" placeholder="例：from:xxx@jalan.net 予約番号"></label>
+        <label class="span2">🎬 Earth Studio動画リンク（Drive/YouTube）<input type="url" name="earthVideoUrl" placeholder="https://drive.google.com/file/d/..."></label>
+        <label class="span2">🌍 Earth Studioプロジェクト(.esp)のDriveリンク<input type="url" name="earthEspUrl" placeholder="https://drive.google.com/file/d/..."></label>
+        <label class="span2">メモ
+          <div class="textarea-wrap"><textarea name="memo" id="memoInput" rows="3" maxlength="2000"></textarea><button type="button" class="icon-btn mic floating" id="micMemo" title="音声入力">🎤</button></div>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn primary">💾 保存</button>
+        <button type="button" class="btn ghost" id="btnCancelEdit">キャンセル</button>
+        <button type="button" class="btn danger hidden" id="btnDelete">🗑 削除</button>
+      </div>
+      <p class="muted small">🔒 新規登録した予約は「非公開（本人のみ）」です。共有は保存後に設定できます。</p>
+    </form>
+  </section>
+
+  <!-- ================= 詳細 ================= -->
+  <section id="view-detail" class="view hidden">
+    <div id="detailBody"></div>
+  </section>
+
+  <!-- ================= 公開管理 ================= -->
+  <section id="view-sharing" class="view hidden">
+    <h2>👥 公開管理</h2>
+    <p class="muted small">自分が登録した予約の公開状況を一覧で管理できます。スイッチで公開／非公開、＋で公開相手を追加、×で解除。</p>
+    <div class="search-bar"><input type="search" id="sharingFilter" placeholder="タイトルで絞り込み"></div>
+    <div id="sharingList" class="sharing-list"></div>
+  </section>
+
+  <!-- ================= AIチャット ================= -->
+  <section id="view-chat" class="view hidden">
+    <h2>💬 AI相談</h2>
+    <p class="muted small">予約内容の確認や準備、アプリの使い方など何でも聞けます。例：「来週の予定と持ち物は？」「キャンセル期限が近いものは？」</p>
+    <div id="chatLog" class="chat-log"></div>
+    <form id="formChat" class="chat-form">
+      <textarea id="chatInput" rows="2" placeholder="メッセージを入力"></textarea>
+      <button type="button" class="icon-btn mic" id="micChat" title="音声入力">🎤</button>
+      <button type="submit" class="btn primary">送信</button>
+    </form>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <span data-app-name>予約まとめ帳</span> <span data-app-version></span>
+  ・ <a href="#" id="footerGuide">使い方</a>
+</footer>
+
+<!-- ================= 共有モーダル ================= -->
+<div class="modal hidden" id="modal-share" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="modal-head"><h3>👥 公開範囲の設定</h3><button class="icon-btn" data-close>✕</button></div>
+    <p id="shareTitle" class="share-title"></p>
+    <div class="vis-switch">
+      <label><input type="radio" name="vis" value="private"> 🔒 非公開（本人のみ）</label>
+      <label><input type="radio" name="vis" value="shared"> 👥 指定した会員に公開</label>
+    </div>
+    <div id="shareMembersBox">
+      <div class="inline">
+        <input type="search" id="memberFilter" placeholder="会員を検索（ニックネーム）">
+        <button class="btn small ghost" id="btnClearMembers">全解除</button>
+      </div>
+      <div id="memberList" class="member-list"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn ghost" data-close>閉じる</button>
+      <button class="btn primary" id="btnSaveShare">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 設定モーダル ================= -->
+<div class="modal hidden" id="modal-settings" role="dialog" aria-modal="true">
+  <div class="modal-box wide">
+    <div class="modal-head"><h3>⚙️ 設定</h3><button class="icon-btn" data-close>✕</button></div>
+    <div class="settings-body">
+      <fieldset>
+        <legend>サーバー（GAS）</legend>
+        <label>GAS WebアプリURL<input type="url" id="setGasUrl" placeholder="https://script.google.com/macros/s/.../exec"></label>
+        <button class="btn small" id="btnTestGas">接続テスト</button> <span id="gasTestResult" class="small"></span>
+      </fieldset>
+      <fieldset>
+        <legend>Gemini APIキー（エラー時は自動で次の優先へ切替）</legend>
+        <label>第1優先<div class="pw-field"><input type="password" id="setKey1" autocomplete="off"><button type="button" class="pw-toggle" aria-label="表示">👁️</button></div></label>
+        <label>第2優先<div class="pw-field"><input type="password" id="setKey2" autocomplete="off"><button type="button" class="pw-toggle" aria-label="表示">👁️</button></div></label>
+        <label>第3優先<div class="pw-field"><input type="password" id="setKey3" autocomplete="off"><button type="button" class="pw-toggle" aria-label="表示">👁️</button></div></label>
+        <p class="muted small">キーはこのブラウザ内にのみ保存されます。空欄の場合は config.js の値 → サーバー（GAS）側のキーの順に使われます。</p>
+      </fieldset>
+      <fieldset>
+        <legend>AIモード（モデル）</legend>
+        <div id="modelOptions" class="model-options"></div>
+        <label>思考レベル
+          <select id="setThinking">
+            <option value="auto">自動（用途に合わせる）</option>
+            <option value="off">最小（速さ優先）</option>
+            <option value="low">低</option>
+            <option value="medium">中</option>
+            <option value="high">高（じっくり考える）</option>
+          </select>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>音声</legend>
+        <label>読み上げエンジン
+          <select id="setTtsEngine"><option value="gemini">Gemini TTS（自然な声）</option><option value="browser">ブラウザ標準（無料・オフライン可）</option></select>
+        </label>
+        <label>声の種類（Gemini）
+          <select id="setTtsVoice">
+            <option>Kore</option><option>Aoede</option><option>Leda</option><option>Puck</option><option>Charon</option><option>Fenrir</option><option>Zephyr</option>
+          </select>
+        </label>
+        <label>TTSモデルID<input type="text" id="setTtsModel"></label>
+        <label>音声入力：自動停止までの無音秒数<input type="number" id="setSilence" min="10" max="600" step="5"></label>
+        <button class="btn small" id="btnTestTts">🔊 読み上げテスト</button>
+      </fieldset>
+    </div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="btnResetSettings">初期値に戻す</button>
+      <button class="btn primary" id="btnSaveSettings">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 使い方ガイド ================= -->
+<div class="modal hidden" id="modal-guide" role="dialog" aria-modal="true">
+  <div class="modal-box wide">
+    <div class="modal-head"><h3>❓ 使い方ガイド</h3><button class="icon-btn" data-close>✕</button></div>
+    <div class="guide-tabs" id="guideTabs">
+      <button data-tab="g1" class="active">はじめに</button>
+      <button data-tab="g2">メール取り込み</button>
+      <button data-tab="g3">共有</button>
+      <button data-tab="g4">音声</button>
+      <button data-tab="g5">地図・3D</button>
+      <button data-tab="g6">APIキー設定</button>
+    </div>
+    <div class="guide-body">
+      <div class="guide-pane" id="g1">
+        <div class="flow"><div>📝<br>会員登録</div><span>→</span><div>📧<br>仮パスワード受信</div><span>→</span><div>🔑<br>ログイン＆本パスワード設定</div><span>→</span><div>📋<br>予約を登録</div></div>
+        <ol class="steps">
+          <li><b>会員登録</b>：ニックネームとメールアドレスを入力し、規約に同意して登録します。</li>
+          <li><b>仮パスワード</b>がメールで届きます。ログインすると本パスワードの設定画面になります。</li>
+          <li>「➕登録」から予約確認メールを取り込むと、一覧に日付順で並びます。</li>
+          <li>カードをタップすると詳細。元メールの場所（Gmail検索・保存ファイル）にすぐたどり着けます。</li>
+        </ol>
+      </div>
+      <div class="guide-pane hidden" id="g2">
+        <div class="flow"><div>📋<br>本文コピー</div><span>→</span><div>📥<br>貼り付け</div><span>→</span><div>✨<br>AIで解析</div><span>→</span><div>✅<br>確認して保存</div></div>
+        <ol class="steps">
+          <li><b>貼り付け</b>：Gmail等で確認メールを開き、件名から本文まで全選択してコピー → 「➕登録」の入力欄に貼り付け。</li>
+          <li><b>ファイル</b>：PDF・スクリーンショット・.eml を「📎ファイルを選択」。保存時にGoogleドライブへ保管され、詳細画面から開けます。</li>
+          <li><b>AIで解析</b>：タイトル・日時・場所・予約番号・金額・キャンセル期限・Gmail検索語が自動入力されます。<b>必ず内容を確認</b>してから保存してください。</li>
+          <li id="guideForward"><b>メール転送</b>：管理者が転送用アドレスを設定している場合、登録メールアドレスから転送するだけで自動登録されます（登録画面に表示）。</li>
+          <li><b>元メールを探す</b>：詳細画面の「📧 Gmailで元メールを開く」で、自分のGmailが検索された状態で開きます。</li>
+        </ol>
+      </div>
+      <div class="guide-pane hidden" id="g3">
+        <div class="flow"><div>🔒<br>最初は非公開</div><span>→</span><div>👥<br>相手を選ぶ</div><span>→</span><div>💚<br>LINEで知らせる</div></div>
+        <ol class="steps">
+          <li>登録した予約は<b>最初は本人だけ</b>が見られます。</li>
+          <li>家族・友人にも<b>会員登録</b>してもらいます。</li>
+          <li>一覧のカギ🔒バッジ、または詳細の「👥公開範囲」から、見せたい会員にチェックして保存。</li>
+          <li>「👥公開管理」タブでは、すべての予約の公開状況を一覧でON/OFF・追加・解除できます。</li>
+          <li>「LINEで送る」でトーク画面に予約概要とリンクが入ります。リンクは<b>公開相手としてログインした人だけ</b>が見られます。</li>
+        </ol>
+      </div>
+      <div class="guide-pane hidden" id="g4">
+        <div class="flow"><div>🎤<br>タップで開始</div><span>→</span><div>🗣️<br>ゆっくり話す<br>（間が空いてもOK）</div><span>→</span><div>⏹<br>タップで終了</div></div>
+        <ol class="steps">
+          <li>🎤ボタンを押すと聞き取りを開始。<b>考えながら話して間が空いても止まりません</b>。</li>
+          <li>話し終えたら⏹を押して終了。長時間（初期値60秒）無音が続くと自動停止します（⚙️で変更可）。</li>
+          <li>コツ：句読点は「てん」「まる」より、少し間を置く方が自然に区切られます。騒がしい場所では端末を口元に近づけてください。</li>
+          <li>🔊ボタンで予約内容や今日の予定を読み上げ。「⏹読み上げ停止」でいつでも止められます。</li>
+        </ol>
+      </div>
+      <div class="guide-pane hidden" id="g5">
+        <ol class="steps">
+          <li>住所を入れて保存すると座標が自動取得されます（「📍座標取得」でも可）。</li>
+          <li>詳細画面の「🌍 Google Earthで3D表示」で、目的地を空撮風の視点で確認できます。</li>
+          <li><b>Earth Studio連携</b>：「KML書き出し」→ Earth Studio（earth.google.com/studio）で新規プロジェクト → 「Import」でKMLを読み込むと、目的地にカメラを向けた空撮アニメーションを作れます。</li>
+          <li>レンダリングした動画をGoogleドライブに置き「リンクを知っている全員」に共有 → 予約編集の「Earth Studio動画リンク」に貼ると詳細画面で再生できます。</li>
+          <li>「🧭ルート」で現在地からの経路、一覧の「🗺️今日のルート」でその日の予約を順番に巡る経路を表示します。</li>
+        </ol>
+      </div>
+      <div class="guide-pane hidden" id="g6">
+        <ol class="steps">
+          <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> にGoogleアカウントでログインし「APIキーを作成」。</li>
+          <li>⚙️設定の「第1優先」に貼り付けて保存。別アカウント等のキーを第2・第3に入れておくと、上限に達した時に自動で切り替わります。</li>
+          <li>管理者がサーバー側にキーを設定済みなら、各自の入力は不要です。</li>
+          <li>AIモード：普段は「自動」でOK。精度を上げたい時は「4 Neon」や「4 Carbon」＋思考レベル「高」に。</li>
+        </ol>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn primary" data-close>閉じる</button></div>
+  </div>
+</div>
+
+<div id="ttsBar" class="tts-bar hidden"><span id="ttsLabel">🔊 読み上げ中…</span><button class="btn small" id="btnTtsStop">⏹ 読み上げ停止</button></div>
+<div id="loading" class="loading hidden"><div class="spinner"></div><p id="loadingText">処理中…</p></div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="config.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/api.js"></script>
+<script src="js/gemini.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/earth.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
