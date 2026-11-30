@@ -20,23 +20,24 @@
  *    バージョン「新バージョン」→「デプロイ」で必ず新しいバージョンを発行してください。
  */
 
-const APP_VERSION = 'v1.0.0';
+const APP_VERSION = 'v1.1.0';
 const APP_NAME = '予約まとめ帳';
 
 const SHEETS = {
   Users: ['userId', 'email', 'nickname', 'passHash', 'salt', 'tempHash', 'tempExpiresAt', 'mustChange',
-    'status', 'failCount', 'lockedUntil', 'createdAt', 'updatedAt', 'lastLoginAt'],
+    'status', 'failCount', 'lockedUntil', 'createdAt', 'updatedAt', 'lastLoginAt', 'altEmails'],
   Reservations: ['id', 'ownerId', 'title', 'category', 'startAt', 'endAt', 'place', 'address', 'lat', 'lng',
     'reservationNo', 'amount', 'currency', 'cancelDeadline', 'provider', 'contact', 'gmailQuery', 'sourceType',
     'driveFileId', 'driveFileName', 'driveFileMime', 'earthVideoUrl', 'earthEspUrl', 'memo', 'rawText',
-    'visibility', 'sharedWith', 'createdAt', 'updatedAt'],
+    'visibility', 'sharedWith', 'createdAt', 'updatedAt', 'mailService', 'mailUrl'],
   Logs: ['at', 'userId', 'action', 'detail']
 };
 
 const EDITABLE_FIELDS = ['title', 'category', 'startAt', 'endAt', 'place', 'address', 'lat', 'lng', 'reservationNo',
-  'amount', 'currency', 'cancelDeadline', 'provider', 'contact', 'gmailQuery', 'sourceType', 'driveFileId',
+  'amount', 'currency', 'cancelDeadline', 'provider', 'contact', 'gmailQuery', 'mailService', 'mailUrl', 'sourceType', 'driveFileId',
   'driveFileName', 'driveFileMime', 'earthVideoUrl', 'earthEspUrl', 'memo', 'rawText'];
 
+const MAIL_SERVICES = ['gmail', 'yahoo_jp', 'yahoo_com', 'other'];
 const SESSION_TTL_SEC = 21600;        // 6時間（CacheServiceの上限）
 const MAX_FAIL = 5;                   // ログイン失敗でロックする回数
 const LOCK_MINUTES = 15;
@@ -82,6 +83,7 @@ const ROUTES = {
   logout: logout_,
   resetPassword: resetPassword_,
   changePassword: changePassword_,
+  updateProfile: updateProfile_,
   me: req => { const u = requireUser_(req, true); return { user: publicUser_(u) }; },
   listMembers: listMembers_,
   listReservations: listReservations_,
@@ -261,10 +263,21 @@ function findUserByEmail_(email) {
   email = String(email || '').trim().toLowerCase();
   return readAll_('Users').find(u => u.email === email) || null;
 }
+function parseAlt_(s) {
+  return String(s || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+}
+
+/** 転送取り込み用：ログイン用メール または 転送元アドレス（Yahoo!メール等）で会員を特定 */
+function findUserBySender_(email) {
+  email = String(email || '').trim().toLowerCase();
+  const users = readAll_('Users');
+  return users.find(u => u.email === email) || users.find(u => parseAlt_(u.altEmails).indexOf(email) >= 0) || null;
+}
+
 function findUserById_(id) { return readAll_('Users').find(u => u.userId === id) || null; }
 
 function publicUser_(u) {
-  return { userId: u.userId, email: u.email, nickname: u.nickname, mustChange: u.mustChange === 'TRUE' };
+  return { userId: u.userId, email: u.email, nickname: u.nickname, mustChange: u.mustChange === 'TRUE', altEmails: parseAlt_(u.altEmails) };
 }
 
 function issueToken_(userId) {
@@ -423,6 +436,28 @@ function changePassword_(req) {
   });
 }
 
+/** 転送元メールアドレス（Yahoo!メール等）の登録 */
+function updateProfile_(req) {
+  const me = requireUser_(req);
+  let list = Array.isArray(req.altEmails) ? req.altEmails.map(x => String(x).trim().toLowerCase()).filter(Boolean) : [];
+  list = list.filter((x, i) => list.indexOf(x) === i);
+  if (list.length > 3) throw err_('転送元アドレスは3件までです');
+  list.forEach(x => { if (!validEmail_(x)) throw err_('メールアドレスの形式が正しくありません：' + x); });
+  return withLock_(() => {
+    const users = readAll_('Users');
+    list.forEach(x => {
+      const dup = users.find(u => u.userId !== me.userId && (u.email === x || parseAlt_(u.altEmails).indexOf(x) >= 0));
+      if (dup) throw err_(x + ' は他の会員が使用しています');
+    });
+    const u = users.find(x => x.userId === me.userId);
+    u.altEmails = list.join(',');
+    u.updatedAt = nowIso_();
+    writeRow_('Users', u, u._row);
+    log_(me.userId, 'update_profile', u.altEmails);
+    return { user: publicUser_(u) };
+  });
+}
+
 function maskEmail_(e) {
   const p = String(e).split('@');
   if (p.length !== 2) return '';
@@ -510,6 +545,8 @@ function saveReservation_(req) {
       v = k === 'rawText' ? v.slice(0, 20000) : v.slice(0, 2000);
       r[k] = v;
     });
+    if (r.mailService && MAIL_SERVICES.indexOf(r.mailService) < 0) r.mailService = 'other';
+    if (r.mailUrl && !/^https?:\/\//i.test(r.mailUrl)) r.mailUrl = ''; // javascript: 等を拒否
     // 添付ファイルIDは本人のフォルダ内のものだけ許可
     if (input.driveFileId && !isNew && input.driveFileId !== r.driveFileId) assertOwnFile_(input.driveFileId, me.userId);
     if (input.driveFileId && isNew) assertOwnFile_(input.driveFileId, me.userId);
@@ -683,7 +720,8 @@ function geminiProxy_(req) {
 //   1) スクリプトプロパティ IMPORT_ADDRESS に、このGASの所有者Gmailの
 //      エイリアス（例 yourname+yoyaku@gmail.com）を設定
 //   2) エディタで setupImportTrigger を一度実行（10分ごとに取込）
-//   3) 会員は「登録メールアドレス」から IMPORT_ADDRESS 宛に確認メールを転送
+//   3) 会員は「登録メールアドレス」または⚙️設定で登録した「転送元アドレス」
+//      （Yahoo!メール等）から IMPORT_ADDRESS 宛に確認メールを転送
 // ============================================================
 function setupImportTrigger() {
   ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'importForwardedMails') ScriptApp.deleteTrigger(t); });
@@ -704,7 +742,7 @@ function importForwardedMails() {
     th.getMessages().forEach(m => {
       if (!m.isUnread()) return;
       const from = (String(m.getFrom()).match(/<([^>]+)>/) || [null, m.getFrom()])[1].trim().toLowerCase();
-      const user = findUserByEmail_(from);
+      const user = findUserBySender_(from);
       if (!user || user.status !== 'active') { m.markRead(); th.addLabel(ngLabel); return; }
       try {
         const subject = m.getSubject();
@@ -724,8 +762,9 @@ function importForwardedMails() {
           'cancelDeadline', 'provider', 'contact', 'gmailQuery', 'memo'].forEach(k => {
           if (data[k] !== undefined && data[k] !== null) r[k] = String(data[k]).slice(0, 2000);
         });
+        r.mailService = guessMailService_(from);
         if (!r.title) r.title = subject.slice(0, 120) || '転送された予約';
-        if (!r.gmailQuery) r.gmailQuery = 'subject:"' + subject.replace(/^(fwd?|転送)\s*[:：]\s*/i, '').slice(0, 60) + '"';
+        if (!r.gmailQuery) r.gmailQuery = subject.replace(/^(fwd?|転送)\s*[:：]\s*/i, '').slice(0, 60);
         if (r.address || r.place) {
           const g = geocode_(r.address || r.place);
           if (g.found) { r.lat = String(g.lat); r.lng = String(g.lng); }
@@ -739,6 +778,14 @@ function importForwardedMails() {
       }
     });
   });
+}
+
+function guessMailService_(addr) {
+  const d = String(addr).split('@')[1] || '';
+  if (/^(gmail\.com|googlemail\.com)$/.test(d)) return 'gmail';
+  if (/(^|\.)(yahoo\.co\.jp|ymail\.ne\.jp)$/.test(d)) return 'yahoo_jp';
+  if (/(^|\.)(yahoo\.com|ymail\.com|rocketmail\.com)$/.test(d) || /^yahoo\./.test(d)) return 'yahoo_com';
+  return 'other';
 }
 
 function extractOnServer_(model, text) {

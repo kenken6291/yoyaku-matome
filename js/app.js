@@ -93,8 +93,38 @@ const App = (() => {
     return `${base}?r=${encodeURIComponent(id)}`;
   }
 
+  // ===== 元メールの所在（Gmail / Yahoo!メール / その他）=====
+  const MAIL_SERVICES = {
+    gmail: { name: 'Gmail', icon: '📧' },
+    yahoo_jp: { name: 'Yahoo!メール', icon: '🟣', top: 'https://mail.yahoo.co.jp/' },
+    yahoo_com: { name: 'Yahoo Mail', icon: '🟣', top: 'https://mail.yahoo.com/' },
+    other: { name: 'メール', icon: '✉️' }
+  };
+  const safeUrl = u => /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
+
   function gmailUrl(q) {
     return `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(q)}`;
+  }
+  function yahooComSearchUrl(q) {
+    return `https://mail.yahoo.com/d/search/keyword=${encodeURIComponent(q)}`;
+  }
+
+  /** 詳細画面用：元メールを開くボタン群 */
+  function mailButtonsHtml(r, q) {
+    const svc = MAIL_SERVICES[r.mailService] ? r.mailService : 'gmail';
+    const S = MAIL_SERVICES[svc];
+    const direct = safeUrl(r.mailUrl);
+    const out = [];
+    if (direct) out.push(`<a class="btn small primary" href="${esc(direct)}" target="_blank" rel="noopener">${S.icon} 元メールを直接開く</a>`);
+    if (q) {
+      if (svc === 'gmail') out.push(`<a class="btn small" href="${gmailUrl(q)}" target="_blank" rel="noopener">📧 Gmailで検索して開く</a>`);
+      if (svc === 'yahoo_jp') out.push(`<button class="btn small" data-mail-open="${esc(S.top)}" data-mail-q="${esc(q)}">🟣 Yahoo!メールを開く（検索語をコピー）</button>`);
+      if (svc === 'yahoo_com') out.push(`<a class="btn small" href="${yahooComSearchUrl(q)}" target="_blank" rel="noopener">🟣 Yahoo Mailで検索して開く</a>`);
+      out.push(`<button class="btn small ghost" data-copy="${esc(q)}">📋 検索語をコピー</button>`);
+    } else if (S.top && !direct) {
+      out.push(`<a class="btn small" href="${S.top}" target="_blank" rel="noopener">${S.icon} ${S.name}を開く</a>`);
+    }
+    return out.join('');
   }
 
   // ============================================================
@@ -427,11 +457,13 @@ const App = (() => {
 
       <div class="card">
         <h3>📂 元のメール・ファイルの所在</h3>
+        <p class="small">受信サービス：<b>${esc((MAIL_SERVICES[r.mailService] || MAIL_SERVICES.gmail).name)}</b></p>
         <div class="btn-row">
-          ${gq ? `<a class="btn small" href="${gmailUrl(gq)}" target="_blank" rel="noopener">📧 Gmailで元メールを開く</a>` : ''}
+          ${mailButtonsHtml(r, gq)}
           ${r.driveFileId ? `<button class="btn small" id="dOpenFile">📎 保存ファイルを開く（${esc(r.driveFileName || 'ファイル')}）</button>` : ''}
         </div>
-        ${gq ? `<p class="muted small">Gmail検索語：<code>${esc(gq)}</code>（自分のGmailで検索されます）</p>` : ''}
+        ${gq ? `<p class="muted small">検索語：<code>${esc(gq)}</code>（${r.mailService === 'yahoo_jp' ? 'Yahoo!メールの検索欄に貼り付けてください' : '自分のメールで検索されます'}）</p>` : ''}
+        ${r.isOwner && !safeUrl(r.mailUrl) && r.mailService && r.mailService !== 'gmail' ? '<p class="muted small">💡 編集画面で「元メールのURL」を登録すると、次回から1タップで直接開けます。</p>' : ''}
         ${r.isOwner && r.rawText ? `<details><summary>取り込んだメール本文を表示</summary><pre class="raw">${esc(r.rawText)}</pre></details>` : ''}
       </div>
 
@@ -480,6 +512,12 @@ const App = (() => {
     const ed = $('#dEdit'); if (ed) ed.onclick = () => openEdit(r.id);
     const del = $('#dDelete'); if (del) del.onclick = () => deleteItem(r.id);
     $$('#detailBody [data-copy]').forEach(b => b.onclick = () => copyText(b.dataset.copy));
+    $$('#detailBody [data-mail-open]').forEach(b => b.onclick = () => {
+      copyText(b.dataset.mailQ, '検索語をコピーしました。Yahoo!メールの検索欄に貼り付けてください');
+      const w = window.open(b.dataset.mailOpen, '_blank');
+      if (w) w.opener = null;
+      else setTimeout(() => { location.href = b.dataset.mailOpen; }, 800); // ポップアップがブロックされた場合
+    });
     $$('#detailBody [data-share]').forEach(b => b.onclick = () => openShareModal(b.dataset.share));
   }
 
@@ -530,7 +568,7 @@ const App = (() => {
   // 登録・編集
   // ============================================================
   const FIELDS = ['title', 'category', 'startAt', 'endAt', 'place', 'address', 'lat', 'lng', 'reservationNo', 'amount', 'currency',
-    'cancelDeadline', 'provider', 'contact', 'gmailQuery', 'earthVideoUrl', 'earthEspUrl', 'memo'];
+    'cancelDeadline', 'provider', 'contact', 'mailService', 'gmailQuery', 'mailUrl', 'earthVideoUrl', 'earthEspUrl', 'memo'];
   const DT_FIELDS = ['startAt', 'endAt', 'cancelDeadline'];
 
   function openEdit(id) {
@@ -548,6 +586,10 @@ const App = (() => {
         $('#rawText').value = r.rawText || '';
       }
     }
+    if (!MAIL_SERVICES[f.mailService.value]) {
+      const def = id ? 'gmail' : Settings.get('mailService');
+      f.mailService.value = MAIL_SERVICES[def] ? def : 'gmail';
+    }
     renderForwardInfo();
     show('edit');
   }
@@ -562,6 +604,9 @@ const App = (() => {
       if (k === 'category') {
         const ok = [...f.category.options].some(o => o.value === v);
         f.category.value = ok ? v : 'その他';
+      } else if (k === 'mailService') {
+        if (!MAIL_SERVICES[v]) return; // 判別できない場合は現在の選択を維持
+        f.mailService.value = v;
       } else if (DT_FIELDS.includes(k)) {
         f[k].value = toLocalInput(v);
       } else {
@@ -613,7 +658,7 @@ const App = (() => {
     const box = $('#forwardInfo');
     if (!box) return;
     if (addr) {
-      box.innerHTML = `📨 <b>メール転送でも登録できます</b>：登録メールアドレスから <code>${esc(addr)}</code> へ確認メールを転送すると、約10分以内に自動で取り込まれます。`;
+      box.innerHTML = `📨 <b>メール転送でも登録できます</b>：登録メールアドレス（またはYahoo!メール等、⚙️設定で登録した転送元アドレス）から <code>${esc(addr)}</code> へ確認メールを転送すると、約10分以内に自動で取り込まれます。`;
       box.classList.remove('hidden');
     } else box.classList.add('hidden');
   }
@@ -909,6 +954,9 @@ const App = (() => {
     $('#setTtsVoice').value = s.ttsVoice;
     $('#setTtsModel').value = s.ttsModel;
     $('#setSilence').value = s.silenceTimeoutSec;
+    $('#setMailService').value = MAIL_SERVICES[s.mailService] ? s.mailService : 'gmail';
+    $('#altEmailBox').classList.toggle('hidden', !State.user);
+    $('#setAltEmails').value = State.user && State.user.altEmails ? State.user.altEmails.join(', ') : '';
     $('#gasTestResult').textContent = '';
     openModal('modal-settings');
   }
@@ -922,7 +970,8 @@ const App = (() => {
       ttsEngine: $('#setTtsEngine').value,
       ttsVoice: $('#setTtsVoice').value,
       ttsModel: $('#setTtsModel').value.trim(),
-      silenceTimeoutSec: Math.max(10, Number($('#setSilence').value) || 60)
+      silenceTimeoutSec: Math.max(10, Number($('#setSilence').value) || 60),
+      mailService: $('#setMailService').value
     };
   }
 
@@ -938,6 +987,18 @@ const App = (() => {
     $('#btnResetSettings').addEventListener('click', () => {
       if (!confirm('このブラウザに保存した設定（GAS URL・APIキー等）を消去し、config.js の初期値に戻します。')) return;
       Settings.reset(); openSettings(); toast('初期値に戻しました');
+    });
+    $('#btnSaveAltEmails').addEventListener('click', async () => {
+      const list = $('#setAltEmails').value.split(/[,、\s]+/).map(s => s.trim()).filter(Boolean);
+      if (list.length > 3) { toast('転送元アドレスは3件までです', 'error'); return; }
+      const bad = list.find(s => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s));
+      if (bad) { toast(`メールアドレスの形式が正しくありません：${bad}`, 'error'); return; }
+      const r = await run(() => Api.call('updateProfile', { altEmails: list }), '保存中…');
+      if (!r) return;
+      State.user = r.user;
+      Auth.set(null, r.user);
+      $('#setAltEmails').value = (r.user.altEmails || []).join(', ');
+      toast('転送元メールアドレスを保存しました', 'success');
     });
     $('#btnTestGas').addEventListener('click', async () => {
       const url = $('#setGasUrl').value.trim();

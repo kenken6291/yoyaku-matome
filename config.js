@@ -6,7 +6,7 @@
 window.APP_CONFIG = {
   // ===== アプリ情報 =====
   APP_NAME: '予約まとめ帳',
-  APP_VERSION: 'v1.0.0', // ← ヘッダー・フッターに表示されるバージョン
+  APP_VERSION: 'v1.1.0', // ← ヘッダー・フッターに表示されるバージョン
 
   // ===== GAS WebアプリURL =====
   // 例: 'https://script.google.com/macros/s/XXXXXXXX/exec'
@@ -52,6 +52,10 @@ window.APP_CONFIG = {
   // ===== 共有 =====
   // 共有リンクのベースURL（空なら現在のページURL）
   SHARE_BASE_URL: '',
+
+  // ===== 元メールのサービス =====
+  // 新規登録時の初期値：gmail / yahoo_jp / yahoo_com / other（各自⚙️設定で変更可）
+  DEFAULT_MAIL_SERVICE: 'gmail',
 
   // ===== アップロード =====
   MAX_UPLOAD_MB: 15

@@ -175,7 +175,16 @@
         <label>キャンセル期限<input type="datetime-local" name="cancelDeadline"></label>
         <label>予約サイト・提供元<input type="text" name="provider" maxlength="80"></label>
         <label>問い合わせ先<input type="text" name="contact" maxlength="80"></label>
-        <label>Gmail検索語（元メールの所在）<input type="text" name="gmailQuery" maxlength="200" placeholder="例：from:xxx@jalan.net 予約番号"></label>
+        <label>元メールのサービス
+          <select name="mailService">
+            <option value="gmail">Gmail</option>
+            <option value="yahoo_jp">Yahoo!メール（Yahoo! JAPAN）</option>
+            <option value="yahoo_com">Yahoo Mail（海外版 yahoo.com）</option>
+            <option value="other">その他（Outlook・携帯キャリア等）</option>
+          </select>
+        </label>
+        <label>メール検索語（元メールの所在）<input type="text" name="gmailQuery" maxlength="200" placeholder="例：予約番号 AB123 / 差出人名"></label>
+        <label class="span2">元メールのURL（任意：メールを開いた時のアドレスバーのURLを貼ると直接開けます）<input type="url" name="mailUrl" maxlength="500" placeholder="https://mail.yahoo.co.jp/... / https://mail.google.com/..."></label>
         <label class="span2">🎬 Earth Studio動画リンク（Drive/YouTube）<input type="url" name="earthVideoUrl" placeholder="https://drive.google.com/file/d/..."></label>
         <label class="span2">🌍 Earth Studioプロジェクト(.esp)のDriveリンク<input type="url" name="earthEspUrl" placeholder="https://drive.google.com/file/d/..."></label>
         <label class="span2">メモ
@@ -256,6 +265,24 @@
         <button class="btn small" id="btnTestGas">接続テスト</button> <span id="gasTestResult" class="small"></span>
       </fieldset>
       <fieldset>
+        <legend>メール</legend>
+        <label>いつも使うメール（新規登録時の初期値）
+          <select id="setMailService">
+            <option value="gmail">Gmail</option>
+            <option value="yahoo_jp">Yahoo!メール（Yahoo! JAPAN）</option>
+            <option value="yahoo_com">Yahoo Mail（海外版）</option>
+            <option value="other">その他</option>
+          </select>
+        </label>
+        <div id="altEmailBox" class="hidden">
+          <label>転送元メールアドレス（Yahoo!メール等・最大3件、カンマ区切り）
+            <input type="text" id="setAltEmails" placeholder="example@yahoo.co.jp">
+          </label>
+          <p class="muted small">ログイン用とは別のアドレス（Yahoo!メール等）から転送取り込みを使う場合に登録します。</p>
+          <button class="btn small" id="btnSaveAltEmails">転送元アドレスを保存</button>
+        </div>
+      </fieldset>
+      <fieldset>
         <legend>Gemini APIキー（エラー時は自動で次の優先へ切替）</legend>
         <label>第1優先<div class="pw-field"><input type="password" id="setKey1" autocomplete="off"><button type="button" class="pw-toggle" aria-label="表示">👁️</button></div></label>
         <label>第2優先<div class="pw-field"><input type="password" id="setKey2" autocomplete="off"><button type="button" class="pw-toggle" aria-label="表示">👁️</button></div></label>
@@ -316,17 +343,19 @@
           <li><b>会員登録</b>：ニックネームとメールアドレスを入力し、規約に同意して登録します。</li>
           <li><b>仮パスワード</b>がメールで届きます。ログインすると本パスワードの設定画面になります。</li>
           <li>「➕登録」から予約確認メールを取り込むと、一覧に日付順で並びます。</li>
-          <li>カードをタップすると詳細。元メールの場所（Gmail検索・保存ファイル）にすぐたどり着けます。</li>
+          <li>カードをタップすると詳細。元メールの場所（Gmail・Yahoo!メールの検索・保存ファイル）にすぐたどり着けます。</li>
         </ol>
       </div>
       <div class="guide-pane hidden" id="g2">
         <div class="flow"><div>📋<br>本文コピー</div><span>→</span><div>📥<br>貼り付け</div><span>→</span><div>✨<br>AIで解析</div><span>→</span><div>✅<br>確認して保存</div></div>
         <ol class="steps">
-          <li><b>貼り付け</b>：Gmail等で確認メールを開き、件名から本文まで全選択してコピー → 「➕登録」の入力欄に貼り付け。</li>
+          <li><b>貼り付け</b>：Gmail・Yahoo!メール等で確認メールを開き、件名から本文まで全選択してコピー → 「➕登録」の入力欄に貼り付け。</li>
           <li><b>ファイル</b>：PDF・スクリーンショット・.eml を「📎ファイルを選択」。保存時にGoogleドライブへ保管され、詳細画面から開けます。</li>
-          <li><b>AIで解析</b>：タイトル・日時・場所・予約番号・金額・キャンセル期限・Gmail検索語が自動入力されます。<b>必ず内容を確認</b>してから保存してください。</li>
-          <li id="guideForward"><b>メール転送</b>：管理者が転送用アドレスを設定している場合、登録メールアドレスから転送するだけで自動登録されます（登録画面に表示）。</li>
-          <li><b>元メールを探す</b>：詳細画面の「📧 Gmailで元メールを開く」で、自分のGmailが検索された状態で開きます。</li>
+          <li><b>AIで解析</b>：タイトル・日時・場所・予約番号・金額・キャンセル期限・メール検索語が自動入力されます。<b>必ず内容を確認</b>してから保存してください。</li>
+          <li><b>元メールのサービス</b>：Gmail／Yahoo!メール／その他を選びます（⚙️設定で「いつも使うメール」を決めておくと自動で選ばれます）。</li>
+          <li id="guideForward"><b>メール転送</b>：管理者が転送用アドレスを設定している場合、登録メールアドレスから転送するだけで自動登録されます。Yahoo!メールなど別アドレスから転送する場合は、⚙️設定の「転送元メールアドレス」に登録してください。</li>
+          <li><b>元メールを探す</b>：詳細画面のボタンで元メールへ。Gmailは検索結果がそのまま開きます。Yahoo!メールは検索語を自動コピーして開くので、検索欄に貼り付けてください。「元メールのURL」を登録しておけば1タップで直接開けます。</li>
+          <li><b>Yahoo!メールのURLの取り方</b>：パソコンのブラウザで該当メールを開き、アドレスバーのURLをコピー → 編集画面の「元メールのURL」に貼り付け。</li>
         </ol>
       </div>
       <div class="guide-pane hidden" id="g3">

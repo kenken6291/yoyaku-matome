@@ -13,7 +13,8 @@ const Settings = (() => {
     ttsEngine: C.TTS_ENGINE || 'gemini',
     ttsModel: C.TTS_MODEL || '',
     ttsVoice: C.TTS_VOICE || 'Kore',
-    silenceTimeoutSec: C.VOICE_SILENCE_TIMEOUT_SEC || 60
+    silenceTimeoutSec: C.VOICE_SILENCE_TIMEOUT_SEC || 60,
+    mailService: C.DEFAULT_MAIL_SERVICE || 'gmail'
   });
 
   let cache = null;
