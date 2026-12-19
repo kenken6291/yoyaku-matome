@@ -6,7 +6,7 @@
 window.APP_CONFIG = {
   // ===== アプリ情報 =====
   APP_NAME: '予約まとめ帳',
-  APP_VERSION: 'v1.1.0', // ← ヘッダー・フッターに表示されるバージョン
+  APP_VERSION: 'v1.2.0', // ← ヘッダー・フッター・ログイン画面に表示されるバージョン
 
   // ===== GAS WebアプリURL =====
   // 例: 'https://script.google.com/macros/s/XXXXXXXX/exec'

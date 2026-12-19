@@ -119,6 +119,7 @@ h2 { font-size: 1.25rem; margin: 6px 0 12px; }
 /* ===== Auth ===== */
 .auth-card { max-width: 440px; margin: 20px auto; background: #fff; padding: 22px; border-radius: var(--radius); box-shadow: var(--shadow); }
 .auth-links { display: flex; justify-content: space-between; margin-top: 14px; font-size: .9rem; }
+.login-version { text-align: center; margin: 18px 0 0; font-size: .78rem; color: #94a3b8; letter-spacing: .03em; }
 .terms-box {
   max-height: 230px; overflow-y: auto; border: 1px solid var(--c-border); border-radius: 10px; padding: 10px 14px;
   background: #fafafa; font-size: .85rem; margin: 6px 0;

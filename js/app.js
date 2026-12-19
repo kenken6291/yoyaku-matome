@@ -33,6 +33,7 @@ const App = (() => {
     const isAuth = AUTH_VIEWS.includes(view);
     $('#mainNav').classList.toggle('hidden', isAuth);
     $('#btnLogout').classList.toggle('hidden', isAuth);
+    $('#btnChangePw').classList.toggle('hidden', isAuth);
     $('#userBadge').classList.toggle('hidden', isAuth);
     $$('#mainNav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
     window.scrollTo({ top: 0 });
@@ -153,7 +154,8 @@ const App = (() => {
   function showChangePw(forced) {
     $('#changePwNote').textContent = forced
       ? '仮パスワードでログインしました。安全のため、本パスワードを設定してください。'
-      : '新しいパスワードを設定してください。';
+      : '現在のパスワードを入力し、新しいパスワードを設定してください。';
+    $('#cpCurrentLabel').textContent = forced ? '現在のパスワード（仮パスワード）' : '現在のパスワード';
     $('#cpCancel').classList.toggle('hidden', forced);
     $('#formChangePw').reset();
     show('change-pw');
@@ -239,6 +241,8 @@ const App = (() => {
       await enterApp();
     });
     $('#cpCancel').addEventListener('click', e => { e.preventDefault(); show('list'); });
+    // ログイン中にいつでもパスワード変更
+    $('#btnChangePw').addEventListener('click', () => { if (State.user) showChangePw(false); });
 
     $('#btnLogout').addEventListener('click', async () => {
       if (!confirm('ログアウトしますか？')) return;

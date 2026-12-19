@@ -21,6 +21,7 @@
     <span id="userBadge" class="user-badge hidden"></span>
     <button class="icon-btn" id="btnGuide" title="使い方ガイド">❓</button>
     <button class="icon-btn" id="btnSettings" title="設定">⚙️</button>
+    <button class="icon-btn hidden" id="btnChangePw" title="パスワード変更">🔑</button>
     <button class="icon-btn hidden" id="btnLogout" title="ログアウト">⏻</button>
   </div>
 </header>
@@ -48,6 +49,7 @@
       <a href="#" data-goto="register">新規会員登録</a>
       <a href="#" data-goto="forgot">パスワードを忘れた方</a>
     </div>
+    <p class="login-version"><span data-app-name>予約まとめ帳</span> <span data-app-version></span></p>
   </section>
 
   <!-- ================= 認証：新規登録 ================= -->
@@ -91,7 +93,7 @@
     <h2>パスワード変更</h2>
     <p class="muted" id="changePwNote">仮パスワードでログインしました。安全のため、本パスワードを設定してください。</p>
     <form id="formChangePw">
-      <label>現在のパスワード（仮パスワード）
+      <label><span id="cpCurrentLabel">現在のパスワード（仮パスワード）</span>
         <div class="pw-field"><input type="password" id="cpCurrent" autocomplete="current-password" required><button type="button" class="pw-toggle" aria-label="パスワードを表示">👁️</button></div>
       </label>
       <label>新しいパスワード（8文字以上・英字と数字を含む）
